@@ -56,6 +56,6 @@ Copy `.env.example` to `voice.env` and enter your `DEEPGRAM_API_KEY`;
 Deepgram uses its default voice (`aura-asteria-en`). Install audio I/O with
 `python -m pip install -r requirements.txt`.
 
-The voice adapters are covered by mocked API tests. Live voice verification
-requires configured credentials, an available microphone, and a Windows audio
-output device.
+The voice adapters are covered by mocked API tests, and a live spoken turn has
+been confirmed. Voice use requires a configured Deepgram key, microphone, and
+Windows audio output device.

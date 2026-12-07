@@ -6,9 +6,10 @@ import io
 import queue
 import threading
 import tkinter as tk
-from tkinter import scrolledtext, ttk
+from dataclasses import dataclass, field
+from tkinter import messagebox, scrolledtext, ttk
 
-from assistant import Message, ProviderError, process_turn
+from assistant import Message, ProviderError, ToolError, process_turn
 from voice import (
     VoiceError,
     capture_while_pressed,
@@ -18,6 +19,13 @@ from voice import (
     transcribe_audio,
     validate_credentials,
 )
+
+
+@dataclass
+class ConfirmationRequest:
+    prompt: str
+    ready: threading.Event = field(default_factory=threading.Event)
+    approved: bool = False
 
 
 class QueueWriter(io.TextIOBase):
@@ -178,10 +186,17 @@ class CipherWindow:
 
     def _text_worker(self, message: str) -> None:
         try:
-            process_turn(message, self.history, QueueWriter(self.events))
+            process_turn(
+                message,
+                self.history,
+                QueueWriter(self.events),
+                confirm_action=self._confirm_memory_change,
+            )
             self.events.put(("append", "\n"))
         except ProviderError as exc:
             self.events.put(("append", f"\n[Model unavailable: {exc}]\n"))
+        except ToolError as exc:
+            self.events.put(("append", f"\n[Memory unavailable: {exc}]\n"))
         finally:
             self.events.put(("done", None))
 
@@ -215,6 +230,7 @@ class CipherWindow:
                     transcript,
                     self.history,
                     QueueWriter(self.events),
+                    confirm_action=self._confirm_memory_change,
                 )
                 self.events.put(("append", "\n"))
 
@@ -228,7 +244,7 @@ class CipherWindow:
                 if not interrupted or self.stop_requested.is_set():
                     break
                 self.events.put(("status", "Listening — release the button to send."))
-        except (VoiceError, ProviderError) as exc:
+        except (VoiceError, ProviderError, ToolError) as exc:
             self.events.put(("append", f"\n[{exc}]\n"))
         finally:
             self.recording.clear()
@@ -249,11 +265,32 @@ class CipherWindow:
                     )
                     if self.speaking:
                         self.status.set("Speaking — hold the button to interrupt.")
+                elif kind == "confirm" and isinstance(value, ConfirmationRequest):
+                    try:
+                        value.approved = messagebox.askyesno(
+                            "Confirm memory change",
+                            value.prompt,
+                            parent=self.root,
+                        )
+                    except tk.TclError as exc:
+                        self.status.set(f"Could not show confirmation: {exc}")
+                    finally:
+                        value.ready.set()
         except queue.Empty:
             pass
 
         if self.root.winfo_exists():
             self.root.after(40, self._drain_events)
+
+    def _confirm_memory_change(self, prompt: str) -> bool:
+        request = ConfirmationRequest(prompt)
+        self.events.put(("confirm", request))
+        if not request.ready.wait(timeout=60):
+            self.events.put(
+                ("status", "Confirmation timed out; no memory change was made.")
+            )
+            return False
+        return request.approved
 
     def _close(self) -> None:
         self.stop_requested.set()

@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 voice.env
+memory.json
 Keys.txt
 __pycache__/
 *.py[cod]
