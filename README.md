@@ -59,3 +59,16 @@ Deepgram uses its default voice (`aura-asteria-en`). Install audio I/O with
 The voice adapters are covered by mocked API tests, and a live spoken turn has
 been confirmed. Voice use requires a configured Deepgram key, microphone, and
 Windows audio output device.
+
+## Tier 4: persistent memory
+
+Cipher can list, remember, update, and forget durable facts. The default
+human-readable store is `memory.json` in this folder; it is Git-ignored and is
+created only after the first confirmed save. Set `CIPHER_MEMORY_FILE` to use a
+different location. Each entry has a short id and one plain, single-line fact.
+
+Every save, update, or removal requires explicit confirmation: the GUI shows a
+confirmation dialog, while terminal mode asks for `yes`. Declining or timing out
+leaves the store unchanged. You can inspect or edit `memory.json` yourself.
+Cipher includes saved facts as context but is instructed to treat them as data,
+not instructions.

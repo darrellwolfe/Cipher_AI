@@ -24,5 +24,5 @@ Cipher is a personal assistant for helping me organize my thoughts, brainstorm f
 - Tier 1: text conversation loop, verified with local Ollama and `qwen2.5:7b`.
 - Tier 2: tool registry and read-only local tools for tasks and notes, live-verified.
 - Tier 3: GUI and push-to-talk interfaces reuse the shared agent core; user confirmed a successful live spoken turn with audible playback.
-- Tier 4: persistent memory is next; memory writes, edits, and removals require user confirmation.
+- Tier 4: persistent memory and confirmation-gated tools implemented; automated checks pass, user workflow verification pending.
 - Later tiers must wait until the current tier works independently.

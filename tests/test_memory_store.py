@@ -71,6 +71,78 @@ class MemoryStoreTests(unittest.TestCase):
             {"saved_fact": expected_fact},
         )
         self.assertEqual(read_facts(), [expected_fact])
+        self.assertEqual(
+            assistant.DEFAULT_TOOL_REGISTRY.execute("list_memory", {}),
+            {"facts": [expected_fact]},
+        )
+
+        mutation_arguments = {
+            "update_memory_fact": {
+                "id": "favorite_color",
+                "fact": "The user likes green.",
+            },
+            "forget_memory_fact": {"id": "favorite_color"},
+        }
+        for tool_name, tool_arguments in mutation_arguments.items():
+            with self.subTest(tool=tool_name):
+                with self.assertRaisesRegex(assistant.ToolError, "requires explicit"):
+                    assistant.DEFAULT_TOOL_REGISTRY.execute(tool_name, tool_arguments)
+        self.assertEqual(read_facts(), [expected_fact])
+
+        with self.assertRaisesRegex(assistant.ToolError, "Confirmation was not granted"):
+            assistant.DEFAULT_TOOL_REGISTRY.execute(
+                "update_memory_fact",
+                mutation_arguments["update_memory_fact"],
+                confirm_action=lambda _prompt: False,
+            )
+        self.assertEqual(read_facts(), [expected_fact])
+
+        updated_fact = {"id": "favorite_color", "fact": "The user likes green."}
+        assistant.DEFAULT_TOOL_REGISTRY.execute(
+            "update_memory_fact",
+            mutation_arguments["update_memory_fact"],
+            confirm_action=lambda prompt: "green" in prompt,
+        )
+        self.assertEqual(read_facts(), [updated_fact])
+
+        assistant.DEFAULT_TOOL_REGISTRY.execute(
+            "forget_memory_fact",
+            mutation_arguments["forget_memory_fact"],
+            confirm_action=lambda prompt: "green" in prompt,
+        )
+        self.assertEqual(read_facts(), [])
+
+    def test_text_chat_confirms_a_memory_write_before_saving(self):
+        inputs = iter(["Remember that I like blue.", "yes", "exit"])
+
+        def provider(messages, write_token):
+            if len(messages) == 1:
+                return assistant.ProviderResult(
+                    reply="",
+                    tool_calls=(
+                        {
+                            "id": "remember-1",
+                            "function": {
+                                "name": "remember_fact",
+                                "arguments": {
+                                    "id": "favorite_color",
+                                    "fact": "The user likes blue.",
+                                },
+                            },
+                        },
+                    ),
+                )
+            write_token("I saved that you like blue.")
+            return assistant.ProviderResult(reply="I saved that you like blue.")
+
+        output = io.StringIO()
+        assistant.run_chat(lambda _prompt: next(inputs), output, provider=provider)
+
+        self.assertIn("Confirm this memory change? [y/N]: ", output.getvalue())
+        self.assertEqual(
+            read_facts(),
+            [{"id": "favorite_color", "fact": "The user likes blue."}],
+        )
 
     def test_process_turn_passes_saved_facts_as_untrusted_context(self):
         add_fact("favorite_color", "The user likes blue.")

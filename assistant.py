@@ -252,15 +252,32 @@ def _remember_confirmation(arguments: dict[str, object]) -> str:
 def _update_confirmation(arguments: dict[str, object]) -> str:
     fact_id = _string_argument(arguments, "id")
     fact = _string_argument(arguments, "fact")
+    previous = _find_memory_fact(fact_id)
     return (
-        f"Cipher wants to update memory item '{fact_id}' to:\n\n{fact}\n\n"
+        f"Cipher wants to change this memory item:\n\n{previous['fact']}\n\n"
+        f"to:\n\n{fact}\n\n"
         "Save this change?"
     )
 
 
 def _forget_confirmation(arguments: dict[str, object]) -> str:
     fact_id = _string_argument(arguments, "id")
-    return f"Cipher wants to permanently remove memory item '{fact_id}'. Remove it?"
+    previous = _find_memory_fact(fact_id)
+    return (
+        f"Cipher wants to permanently remove this memory item "
+        f"('{fact_id}'):\n\n{previous['fact']}\n\nRemove it?"
+    )
+
+
+def _find_memory_fact(fact_id: str) -> dict[str, str]:
+    try:
+        facts = read_facts()
+    except MemoryStoreError as exc:
+        raise ToolError(str(exc)) from exc
+    for fact in facts:
+        if fact["id"] == fact_id:
+            return fact
+    raise ToolError(f"Memory id '{fact_id}' was not found.")
 
 
 DEFAULT_TOOL_REGISTRY = ToolRegistry(
