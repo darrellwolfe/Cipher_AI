@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+voice.env
+Keys.txt
+__pycache__/
+*.py[cod]
+.venv/
+venv/
